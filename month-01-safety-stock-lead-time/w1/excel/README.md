@@ -22,7 +22,7 @@ Yellow cells are yours to change. Everything else is a formula or data.
 | **Wait** | Days from placing an order to receiving it. Planners call it lead time. |
 | **Demand** | What customers asked for, including what you could not ship. |
 | **Safety stock** | Extra stock in case demand is higher or the delivery is later than normal. |
-| **Reorder point** | The stock level at which you place the next order. |
+| **Reorder point** | The stock level at which you place the next order. Count stock on the shelf plus stock already on order, minus unfilled customer orders. |
 | **Service level** | The chance that a delivery arrives before you run out. |
 | **Standard deviation** | How far numbers usually sit from their average. Zero means they never change. |
 

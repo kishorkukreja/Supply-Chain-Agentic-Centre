@@ -18,7 +18,7 @@ Prefer Excel? The [Excel version](excel/README.md) does the same sums in a workb
 | **Demand** | What customers asked for, including what you could not ship. |
 | **Demand during lead time** | What customers will ask for while you wait for the delivery. |
 | **Safety stock** | Extra stock in case demand is higher or the delivery is later than normal. |
-| **Reorder point** | The stock level at which you place the next order. |
+| **Reorder point** | The stock level at which you place the next order. Count stock on the shelf plus stock already on order, minus unfilled customer orders. |
 | **Service level** | The chance that a delivery arrives before you run out. |
 | **Standard deviation** | How far numbers usually sit from their average. Zero means they never change. |
 
