@@ -1,0 +1,77 @@
+[
+  {
+    "sku_id": "NF-AM-012",
+    "dc": "RTM",
+    "receipts": 34,
+    "mean_daily": 12.3626,
+    "std_daily": 6.641,
+    "promised_days": 14,
+    "mean_lead_time": 14.3824,
+    "std_lead_time": 1.4145,
+    "promise": {
+      "safety_stock": 40.87,
+      "reorder_point": 213.95,
+      "real_service": 0.8802
+    },
+    "mean_and_std": {
+      "safety_stock": 50.43,
+      "reorder_point": 228.24,
+      "real_service": 0.9502
+    },
+    "distribution": {
+      "safety_stock": 50.39,
+      "reorder_point": 228.19,
+      "real_service": 0.95
+    }
+  },
+  {
+    "sku_id": "NF-CH-005",
+    "dc": "RTM",
+    "receipts": 29,
+    "mean_daily": 17.9519,
+    "std_daily": 14.5473,
+    "promised_days": 21,
+    "mean_lead_time": 26.1724,
+    "std_lead_time": 2.0886,
+    "promise": {
+      "safety_stock": 109.65,
+      "reorder_point": 486.64,
+      "real_service": 0.5827
+    },
+    "mean_and_std": {
+      "safety_stock": 137.07,
+      "reorder_point": 606.92,
+      "real_service": 0.9492
+    },
+    "distribution": {
+      "safety_stock": 137.72,
+      "reorder_point": 607.57,
+      "real_service": 0.95
+    }
+  },
+  {
+    "sku_id": "NF-CH-014",
+    "dc": "RTM",
+    "receipts": 25,
+    "mean_daily": 26.2912,
+    "std_daily": 18.1941,
+    "promised_days": 45,
+    "mean_lead_time": 52.04,
+    "std_lead_time": 11.3265,
+    "promise": {
+      "safety_stock": 200.75,
+      "reorder_point": 1383.86,
+      "real_service": 0.6846
+    },
+    "mean_and_std": {
+      "safety_stock": 535.28,
+      "reorder_point": 1903.48,
+      "real_service": 0.8923
+    },
+    "distribution": {
+      "safety_stock": 688.41,
+      "reorder_point": 2056.6,
+      "real_service": 0.95
+    }
+  }
+]
