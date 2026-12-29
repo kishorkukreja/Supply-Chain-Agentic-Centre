@@ -37,3 +37,7 @@ The files are in [`shared/data/northfield`](shared/data/northfield) as Parquet a
 | `inventory_snapshots` | product, DC and week | 12,480 |
 
 The history runs for 104 weeks, from 30 December 2024 to 27 December 2026. To rebuild the files, run `uv run python -m shared.data.generate_northfield`. The generator is seeded, and a test checks that it reproduces the committed files.
+
+## Licence
+
+[MIT](LICENSE). Use, change and share the code and data, and keep the copyright notice.

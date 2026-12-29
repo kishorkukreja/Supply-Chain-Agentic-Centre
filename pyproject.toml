@@ -3,6 +3,8 @@ name = "sc-signals-lab"
 version = "0.1.0"
 description = "Working supply chain agents, built one tutorial a week on fictional data"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.1",
