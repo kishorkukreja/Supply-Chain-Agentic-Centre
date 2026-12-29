@@ -6,6 +6,7 @@ Northfield reorders on the lead time each supplier promises. Suppliers then deli
 own schedule. The shortages in `outbound_issues` come out of that gap; nobody typed them in.
 """
 
+import shutil
 import zlib
 from collections import deque
 from datetime import date, timedelta
@@ -32,6 +33,11 @@ WEEKS = 104
 DAYS = WEEKS * 7
 AS_OF = START + timedelta(days=DAYS - 1)  # Sunday 27 December 2026
 DATA_DIR = Path(__file__).parent / "northfield"
+REPO = Path(__file__).parents[2]
+# Every week folder carries its own copy of the tables it uses, as CSV files in data/.
+WEEK_TABLES = {
+    "month-01-safety-stock-lead-time/w1": ["sku_master", "orders_receipts", "outbound_issues"],
+}
 
 
 def rng_for(*key: str) -> np.random.Generator:
@@ -152,12 +158,13 @@ RANGES = {
         ],
     ),
 }
-DAILY_DEMAND = {"A": (60, 140), "B": (25, 60), "C": (8, 25)}  # units per DC per day
+DAILY_DEMAND = {"fast": (160, 420), "medium": (25, 60), "slow": (8, 25)}  # units per DC per day
 POLICY_SERVICE_LEVEL = 0.95  # what Northfield believes it is buying
 
 
-def build_skus() -> list[Sku]:
-    skus = []
+def build_skus() -> tuple[list[Sku], dict[str, str]]:
+    """The products, and how fast each one sells. ABC classes come later, from real sales."""
+    skus, speeds = [], {}
     for prefix, (category, storage, shelf_life, names) in RANGES.items():
         for n, name in enumerate(names, start=1):
             sku_id = f"NF-{prefix}-{n:03d}"
@@ -172,10 +179,27 @@ def build_skus() -> list[Sku]:
                     unit_cost_usd=round(float(rng.uniform(6, 42)), 2),
                     weight_kg=round(float(rng.uniform(3, 14)), 1),
                     cube_m3=round(float(rng.uniform(0.008, 0.035)), 4),
-                    abc_class=str(rng.choice(["A", "B", "C"], p=[0.25, 0.35, 0.40])),
+                    abc_class="C",
                 )
             )
-    return skus
+            speeds[sku_id] = str(rng.choice(["fast", "medium", "slow"], p=[0.25, 0.35, 0.40]))
+    return skus, speeds
+
+
+def with_abc_class(skus: list[Sku], issues: list[OutboundIssue]) -> list[Sku]:
+    """Rank products by the value customers ordered in the last 52 weeks. A = first 80%, B = 95%."""
+    since = START + timedelta(7 * (WEEKS - 52))
+    value = dict.fromkeys((s.sku_id for s in skus), 0.0)
+    cost = {s.sku_id: s.unit_cost_usd for s in skus}
+    for i in issues:
+        if i.week_start >= since:
+            value[i.sku_id] += (i.units_shipped + i.units_shorted) * cost[i.sku_id]
+    total, running, classes = sum(value.values()), 0.0, {}
+    for sku_id in sorted(value, key=value.get, reverse=True):
+        share_before = running / total
+        classes[sku_id] = "A" if share_before < 0.80 else "B" if share_before < 0.95 else "C"
+        running += value[sku_id]
+    return [s.model_copy(update={"abc_class": classes[s.sku_id]}) for s in skus]
 
 
 def actual_lead_time(promised: int, behaviour: str, rng: np.random.Generator) -> int:
@@ -194,11 +218,11 @@ def actual_lead_time(promised: int, behaviour: str, rng: np.random.Generator) ->
 
 
 def replenish(
-    sku: Sku, dc: str, supplier: Supplier
+    sku: Sku, speed: str, dc: str, supplier: Supplier
 ) -> tuple[list[OrderReceipt], list[OutboundIssue], list[InventorySnapshot]]:
     """Run one SKU at one DC, day by day, on a reorder point set from promised lead times."""
     rng = rng_for("replenish", sku.sku_id, dc)
-    mean = rng.uniform(*DAILY_DEMAND[sku.abc_class])
+    mean = rng.uniform(*DAILY_DEMAND[speed])
     cv = rng.uniform(0.45, 0.85)
     promised = supplier.promised_days + DC_EXTRA_DAYS[dc]
 
@@ -303,17 +327,17 @@ def sourcing(sku: Sku) -> tuple[Supplier, list[str]]:
 
 
 def build() -> dict[str, list[Row]]:
-    skus = build_skus()
+    skus, speeds = build_skus()
     tables: dict[str, list[Row]] = {name: [] for name in TABLES}
-    tables["sku_master"] = skus
     tables["locations"] = LOCATIONS
     for sku in skus:
         supplier, dcs = sourcing(sku)
         for dc in dcs:
-            orders, issues, snapshots = replenish(sku, dc, supplier)
+            orders, issues, snapshots = replenish(sku, speeds[sku.sku_id], dc, supplier)
             tables["orders_receipts"] += orders
             tables["outbound_issues"] += issues
             tables["inventory_snapshots"] += snapshots
+    tables["sku_master"] = with_abc_class(skus, tables["outbound_issues"])
     return tables
 
 
@@ -328,6 +352,12 @@ def main() -> None:
         frame.to_parquet(DATA_DIR / f"{name}.parquet", index=False)
         frame.to_csv(DATA_DIR / f"{name}.csv", index=False, lineterminator="\n")
         print(f"{name:<22}{len(frame):>7,} rows")
+    for week, names in WEEK_TABLES.items():
+        folder = REPO / week / "data"
+        folder.mkdir(exist_ok=True)
+        for name in names:
+            shutil.copyfile(DATA_DIR / f"{name}.csv", folder / f"{name}.csv")
+        print(f"copied {len(names)} tables to {week}/data")
 
 
 if __name__ == "__main__":

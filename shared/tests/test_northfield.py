@@ -2,7 +2,15 @@ from datetime import timedelta
 
 import pytest
 
-from shared.data.generate_northfield import DATA_DIR, START, WEEKS, build, to_frame
+from shared.data.generate_northfield import (
+    DATA_DIR,
+    REPO,
+    START,
+    WEEK_TABLES,
+    WEEKS,
+    build,
+    to_frame,
+)
 from shared.schemas.northfield import TABLES
 from shared.utils.loaders import connect
 
@@ -24,6 +32,14 @@ def test_parquet_and_csv_hold_the_same_rows(con):
         for left, right in [(name, csv), (csv, name)]:
             sql = f"SELECT count(*) FROM (FROM {left} EXCEPT ALL FROM {right})"
             assert con.execute(sql).fetchone()[0] == 0, name
+
+
+def test_every_week_folder_holds_an_exact_copy_of_its_tables():
+    weeks = {str(p.relative_to(REPO)) for p in REPO.glob("month-*/w*") if p.is_dir()}
+    assert weeks == set(WEEK_TABLES)
+    for week, names in WEEK_TABLES.items():
+        copies = {p.name: p.read_bytes() for p in (REPO / week / "data").iterdir()}
+        assert copies == {f"{n}.csv": (DATA_DIR / f"{n}.csv").read_bytes() for n in names}, week
 
 
 def test_stock_reconciles_every_week(con):

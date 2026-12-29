@@ -1,9 +1,9 @@
 sku_id,sku_name,category,storage_type,shelf_life_days,unit_cost_usd,weight_kg,cube_m3,abc_class
 NF-AM-001,Tomato passata,ambient grocery,ambient,490,24.11,13.8,0.0245,C
-NF-AM-002,Chickpeas,ambient grocery,ambient,567,40.24,12.1,0.0137,B
+NF-AM-002,Chickpeas,ambient grocery,ambient,567,40.24,12.1,0.0137,A
 NF-AM-003,Basmati rice,ambient grocery,ambient,474,24.16,11.7,0.0158,B
 NF-AM-004,Olive oil,ambient grocery,ambient,631,14.99,3.5,0.0208,C
-NF-AM-005,Red lentils,ambient grocery,ambient,404,36.79,11.5,0.0154,B
+NF-AM-005,Red lentils,ambient grocery,ambient,404,36.79,11.5,0.0154,A
 NF-AM-006,Penne,ambient grocery,ambient,626,34.9,4.6,0.0139,A
 NF-AM-007,Coconut milk,ambient grocery,ambient,688,28.13,13.9,0.0196,C
 NF-AM-008,Peanut butter,ambient grocery,ambient,323,14.62,10.2,0.0285,B
@@ -11,7 +11,7 @@ NF-AM-009,Oat crackers,ambient grocery,ambient,627,9.78,7.9,0.0287,A
 NF-AM-010,Black beans,ambient grocery,ambient,422,9.65,12.5,0.0339,C
 NF-AM-011,Soy sauce,ambient grocery,ambient,550,24.1,8.2,0.0096,B
 NF-AM-012,Honey,ambient grocery,ambient,352,16.26,8.4,0.0335,C
-NF-AM-013,Granola,ambient grocery,ambient,421,39.1,11.4,0.0316,B
+NF-AM-013,Granola,ambient grocery,ambient,421,39.1,11.4,0.0316,A
 NF-AM-014,Sunflower seeds,ambient grocery,ambient,639,28.03,11.1,0.0305,B
 NF-AM-015,Curry paste,ambient grocery,ambient,687,14.11,8.5,0.0157,A
 NF-AM-016,Rice noodles,ambient grocery,ambient,320,9.84,8.4,0.0198,C
@@ -24,7 +24,7 @@ NF-CH-004,Greek yoghurt,chilled,chilled,218,24.17,4.5,0.0341,B
 NF-CH-005,Butter,chilled,chilled,208,15.84,9.5,0.0182,C
 NF-CH-006,Mozzarella,chilled,chilled,215,29.05,5.3,0.0255,C
 NF-CH-007,Pesto,chilled,chilled,181,14.38,10.6,0.0341,C
-NF-CH-008,Tzatziki,chilled,chilled,172,37.8,8.9,0.0154,C
+NF-CH-008,Tzatziki,chilled,chilled,172,37.8,8.9,0.0154,B
 NF-CH-009,Paneer,chilled,chilled,228,27.09,4.6,0.0095,A
 NF-CH-010,Salami,chilled,chilled,185,38.76,10.8,0.034,B
 NF-CH-011,Chorizo,chilled,chilled,212,19.77,12.4,0.0335,B
@@ -33,8 +33,8 @@ NF-CH-013,Kimchi,chilled,chilled,196,21.4,6.7,0.0092,A
 NF-CH-014,Spring roll wrappers,chilled,chilled,229,35.5,10.8,0.0173,B
 NF-SE-001,Mince pies,seasonal,ambient,424,30.87,13.2,0.0315,A
 NF-SE-002,Gingerbread,seasonal,ambient,492,13.35,10.8,0.0282,C
-NF-SE-003,Panettone,seasonal,ambient,370,35.56,6.8,0.0327,C
-NF-SE-004,Mulled spice,seasonal,ambient,468,38.99,10.2,0.0159,C
+NF-SE-003,Panettone,seasonal,ambient,370,35.56,6.8,0.0327,B
+NF-SE-004,Mulled spice,seasonal,ambient,468,38.99,10.2,0.0159,B
 NF-SE-005,Iced tea,seasonal,ambient,277,35.11,12.0,0.0131,C
 NF-SE-006,Lemonade,seasonal,ambient,434,13.23,8.8,0.0321,A
 NF-SE-007,BBQ marinade,seasonal,ambient,535,19.23,5.9,0.0246,B

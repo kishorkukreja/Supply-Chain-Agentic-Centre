@@ -66,13 +66,19 @@ def buffer_from_distribution(
     return Buffer(expected, reorder_point - expected)
 
 
+def chance_of_lasting(
+    reorder_point: float, mean_daily: float, std_daily: float, days: Sequence[float]
+) -> np.ndarray:
+    """For each lead time, the chance that demand while waiting stays within the reorder point."""
+    days = _check(mean_daily, std_daily, days)
+    return norm.cdf(reorder_point, mean_daily * days, std_daily * np.sqrt(days))
+
+
 def service_from_reorder_point(
     reorder_point: float, mean_daily: float, std_daily: float, observed_days: Sequence[float]
 ) -> float:
     """Service level a reorder point really buys, averaged over the observed lead times."""
-    days = _check(mean_daily, std_daily, observed_days)
-    covered = norm.cdf(reorder_point, mean_daily * days, std_daily * np.sqrt(days))
-    return float(covered.mean())
+    return float(chance_of_lasting(reorder_point, mean_daily, std_daily, observed_days).mean())
 
 
 def _z(service_level: float) -> float:

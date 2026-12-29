@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from classify import SERVICE_TARGET, classify
 from history import demand, lead_times
 from safety_stock import (
     buffer_from_distribution,
@@ -14,14 +15,14 @@ from safety_stock import (
 from shared.data.generate_northfield import AS_OF
 from shared.utils.loaders import connect
 
-# golden.json was worked out from the CSV files with the Python standard library alone:
+# make_golden.py works these out from the CSV files with the Python standard library alone:
 # no SciPy, no DuckDB and none of the solver's code. The two routes have to agree.
 GOLDEN = json.loads((Path(__file__).parent / "golden.json").read_text())
 
 
 @pytest.fixture(scope="module")
 def con():
-    return connect()
+    return connect(Path(__file__).parent / "data")
 
 
 def test_formulas_match_a_case_you_can_check_by_hand():
@@ -38,22 +39,48 @@ def test_formulas_match_a_case_you_can_check_by_hand():
 
 @pytest.mark.parametrize("case", GOLDEN, ids=lambda c: f"{c['sku_id']}-{c['dc']}")
 def test_northfield_golden_numbers(con, case):
-    d = demand(con, case["sku_id"], case["dc"])
-    lt = lead_times(con, case["sku_id"], case["dc"], AS_OF)
+    key = case["sku_id"], case["dc"]
+    item = classify(con)[key]
+    d = demand(con, *key)
+    lt = lead_times(con, *key, AS_OF)
+    target = item.service_target
+    assert (item.item_class, target) == (case["item_class"], case["target"])
     assert d == pytest.approx((case["mean_daily"], case["std_daily"]), abs=1e-4)
     assert len(lt.observed_days) == case["receipts"]
     assert lt.promised_days == case["promised_days"]
 
     for name, buffer in {
-        "promise": buffer_from_promise(*d, lt.promised_days, 0.95),
-        "mean_and_std": buffer_from_mean_and_std(*d, lt.observed_days, 0.95),
-        "distribution": buffer_from_distribution(*d, lt.observed_days, 0.95),
+        "today": buffer_from_promise(*d, lt.promised_days, 0.95),
+        "mean_and_std": buffer_from_mean_and_std(*d, lt.observed_days, target),
+        "distribution": buffer_from_distribution(*d, lt.observed_days, target),
     }.items():
         want = case[name]
         service = service_from_reorder_point(buffer.reorder_point, *d, lt.observed_days)
         assert buffer.safety_stock == pytest.approx(want["safety_stock"], abs=0.01), name
         assert buffer.reorder_point == pytest.approx(want["reorder_point"], abs=0.01), name
         assert service == pytest.approx(want["real_service"], abs=1e-4), name
+
+
+def test_classes_match_the_item_master_and_all_have_a_target(con):
+    master = dict(con.execute("SELECT sku_id, abc_class FROM sku_master").fetchall())
+    items = classify(con)
+    assert len(items) == 120
+    for (sku_id, _), item in items.items():
+        assert item.item_class[0] == master[sku_id]
+        assert item.item_class in SERVICE_TARGET
+
+
+def test_a_shorter_window_uses_only_the_latest_weeks(con):
+    units = [
+        row[0]
+        for row in con.execute(
+            """SELECT units_shipped + units_shorted FROM outbound_issues
+               WHERE sku_id = 'NF-SE-001' AND location_id = 'ANR' ORDER BY week_start"""
+        ).fetchall()
+    ]
+    for weeks in (13, 26, 52):
+        expected = sum(units[-weeks:]) / weeks / 7
+        assert demand(con, "NF-SE-001", "ANR", weeks).mean_daily == pytest.approx(expected)
 
 
 def test_methods_agree_when_suppliers_keep_their_promise():
@@ -89,6 +116,8 @@ def test_too_little_history_is_refused(con):
         lead_times(con, "NF-CH-014", "NOWHERE", AS_OF)
     with pytest.raises(ValueError, match="0 weeks"):
         demand(con, "NF-CH-014", "NOWHERE")
+    with pytest.raises(ValueError, match="104 weeks"):
+        demand(con, "NF-CH-014", "RTM", weeks=200)
 
 
 @pytest.mark.parametrize(

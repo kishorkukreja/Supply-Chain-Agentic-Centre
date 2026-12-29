@@ -31,7 +31,7 @@ def lead_times(con: duckdb.DuckDBPyConnection, sku_id: str, dest: str, as_of: da
         WHERE sku_id = $sku AND dest = $dest
         """,
         {"sku": sku_id, "dest": dest, "as_of": as_of},
-    ).fetchone()
+    ).fetchall()[0]
     received = len(observed or [])
     if received < MIN_RECEIPTS:
         raise ValueError(
@@ -41,12 +41,14 @@ def lead_times(con: duckdb.DuckDBPyConnection, sku_id: str, dest: str, as_of: da
     return LeadTimes(promised, np.array(observed, dtype=float), open_overdue)
 
 
-def demand(con: duckdb.DuckDBPyConnection, sku_id: str, location_id: str) -> Demand:
-    """Daily demand from weekly issues, assuming one day's demand is independent of the next.
+def demand(
+    con: duckdb.DuckDBPyConnection, sku_id: str, location_id: str, weeks: int = 52
+) -> Demand:
+    """Daily demand over the last `weeks` weeks, assuming each day is independent of the next.
 
     Shorted units count as demand. Shipments alone understate it whenever stock ran out.
     """
-    mean_weekly, std_weekly, weeks = con.execute(
+    mean_weekly, std_weekly, found = con.execute(
         """
         SELECT
             avg(units_shipped + units_shorted),
@@ -54,9 +56,10 @@ def demand(con: duckdb.DuckDBPyConnection, sku_id: str, location_id: str) -> Dem
             count(*)
         FROM outbound_issues
         WHERE sku_id = $sku AND location_id = $loc
+          AND week_start > (SELECT max(week_start) - 7 * $weeks::INT FROM outbound_issues)
         """,
-        {"sku": sku_id, "loc": location_id},
-    ).fetchone()
-    if weeks < 2:
-        raise ValueError(f"{sku_id} at {location_id} has {weeks} weeks of demand; 2 are needed")
+        {"sku": sku_id, "loc": location_id, "weeks": weeks},
+    ).fetchall()[0]
+    if found < weeks:
+        raise ValueError(f"{sku_id} at {location_id} has {found} weeks of demand, not {weeks}")
     return Demand(mean_weekly / 7, std_weekly / 7**0.5)
