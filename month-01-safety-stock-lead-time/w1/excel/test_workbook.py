@@ -106,4 +106,9 @@ def test_the_saved_workbook_has_the_formulas_the_script_writes():
             if cell.data_type == "f"
         }
 
-    assert formulas(load_workbook(OUTPUT)) == formulas(build())
+    def names(wb):
+        return {key: name.attr_text for key, name in wb.defined_names.items()}
+
+    committed, rebuilt = load_workbook(OUTPUT), build()
+    assert formulas(committed) == formulas(rebuilt)
+    assert names(committed) == names(rebuilt)

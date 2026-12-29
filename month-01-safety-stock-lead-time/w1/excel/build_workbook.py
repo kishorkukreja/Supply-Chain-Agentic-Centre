@@ -247,9 +247,11 @@ def add_my_item(ws, con):
     put(ws, "C5", f'=IF(COUNT(D10:D{last_week})<13,"Needs at least 13 weeks of demand",'
         f'IF(COUNT(A10:B{last_week})<>2*COUNT(D10:D{last_week}),"Fill in shipped and shorted for every week (use 0)",'
         f'IF(COUNT(OFFSET(D10,0,0,COUNT(D10:D{last_week})))<>COUNT(D10:D{last_week}),"Do not leave empty weeks between filled ones",'
+        f'IF(_xlfn.STDEV.S(D10:D{last_week})=0,"Demand is the same every week. This method needs demand that varies",'
         f'IF(COUNT(J10:J{last_order})<10,"Needs at least 10 received orders",'
         f'IF(COUNT(OFFSET(J10,0,0,COUNT(J10:J{last_order})))<>COUNT(J10:J{last_order}),"Put received orders first and open orders last",'
-        f'IF(MIN(J10:J{last_order})<=0,"A receipt date is on or before its order date","Ready"))))))',
+        f'IF(OR(COUNT(F10:F{last_order})<>COUNT(I10:I{last_order}),COUNT(G10:G{last_order})<>COUNT(I10:I{last_order}),COUNT(H10:H{last_order})<>COUNT(J10:J{last_order}),COUNT(OFFSET(I10,0,0,COUNT(I10:I{last_order})))<>COUNT(I10:I{last_order})),"Give every order an order date and a promised date, with no empty rows",'
+        f'IF(MIN(J10:J{last_order})<=0,"A receipt date is on or before its order date","Ready"))))))))',
         bold=True)  # fmt: skip
     put(ws, "A7", "1. Weekly demand, oldest week first", bold=True, color=NAVY, size=12)
     put(ws, "F7", "2. Orders, received ones first, then open ones", bold=True, color=NAVY, size=12)
@@ -305,9 +307,9 @@ def add_calculator(ws, item_count, demand_rows, order_rows, name):
     pick.add("B4")
     put(ws, "D4", '=IF(own_item,"My item tab: "&\'My item\'!C5,"")', color="C00000", bold=True)
 
-    put(ws, "A3", '="Order more when stock falls to "&TEXT(ROUNDUP(reorder_search,0),"#,##0")&" units. "'
+    put(ws, "A3", '=IF(AND(own_item,\'My item\'!C5<>"Ready"),"Fix the My item tab first.","Order more when stock falls to "&TEXT(ROUNDUP(reorder_search,0),"#,##0")&" units. "'
         '&"Today\'s setting is "&TEXT(ROUNDUP(reorder_today,0),"#,##0")&", which gives "'
-        '&TEXT(service_today,"0%")&" service against a target of "&TEXT(target,"0%")&"."',
+        '&TEXT(service_today,"0%")&" service against a target of "&TEXT(target,"0%")&".")',
         bold=True, color=NAVY)  # fmt: skip
 
     a1, a2 = 13, 12 + item_count  # rows of the All items table
@@ -315,6 +317,7 @@ def add_calculator(ws, item_count, demand_rows, order_rows, name):
     dlo, dhi = demand_rows
     olo, ohi = order_rows
     own_weeks = f"COUNT('My item'!$D$10:$D${9 + MAX_OWN_WEEKS})"
+    own_placed = f"COUNT('My item'!$I$10:$I${9 + MAX_WAITS})"
     own_orders = f"COUNT('My item'!$J$10:$J${9 + MAX_WAITS})"
 
     rows = {}
@@ -464,6 +467,7 @@ def add_calculator(ws, item_count, demand_rows, order_rows, name):
     first_demand = f"INDEX('All items'!$T${a1}:$T${a2},{row_of})"
     first_order = f"INDEX('All items'!$U${a1}:$U${a2},{row_of})"
     n_orders = f"INDEX('All items'!$V${a1}:$V${a2},{row_of})"
+    n_placed = f"INDEX('All items'!$W${a1}:$W${a2},{row_of})"
 
     def pick_range(own_sheet_col, own_count, sheet, col, lo, hi, start, count):
         return (
@@ -481,7 +485,7 @@ def add_calculator(ws, item_count, demand_rows, order_rows, name):
         "real_waits",
         pick_range("J", own_orders, "Order data", "G", olo, ohi, first_order, n_orders),
     )
-    name("promised_waits", pick_range("I", own_orders, "Order data", "F", olo, ohi, first_order, n_orders))  # fmt: skip
+    name("promised_waits", pick_range("I", own_placed, "Order data", "F", olo, ohi, first_order, n_placed))  # fmt: skip
     widths(ws, 33, 16, 44, 56, 14, 14, 12, 20)
     ws.freeze_panes = "A6"
 
@@ -637,6 +641,7 @@ def add_all_items(ws, con, items, label, sized, demand_rows, order_rows):
         "Textbook: reorder point", "Textbook: real service", "Python: reorder point",
         "Textbook is short by (units)", "Verdict on the textbook formula", "SKU", "DC",
         "First demand row", "First order row", "Deliveries",
+        "Orders placed",
     ])  # fmt: skip
     ws.row_dimensions[12].height = 58
     dlo, dhi = demand_rows
@@ -649,7 +654,7 @@ def add_all_items(ws, con, items, label, sized, demand_rows, order_rows):
         python = buffer_from_distribution(*history[0], history[1], item.service_target)
         weekly = f"INDEX({dcol},T{n}):INDEX({dcol},T{n}+51)"
         waits = f"INDEX({wcol},U{n}):INDEX({wcol},U{n}+V{n}-1)"
-        promises = f"INDEX({pcol},U{n}):INDEX({pcol},U{n}+V{n}-1)"
+        promises = f"INDEX({pcol},U{n}):INDEX({pcol},U{n}+W{n}-1)"
         real_from = {col: "=" + service(f"{col}{n}", f"D{n}", f"E{n}", waits) for col in "IKM"}
         variation = f"_xlfn.STDEV.S({weekly})/AVERAGE({weekly})"
         xyz = f'IF({variation}<=x_max,"X",IF({variation}<=y_max,"Y","Z"))'
@@ -676,6 +681,7 @@ def add_all_items(ws, con, items, label, sized, demand_rows, order_rows):
             "T": (f"=MATCH(A{n},'Demand data'!$A${dlo}:$A${dhi},0)", "0"),
             "U": (f"=MATCH(A{n},'Order data'!$A${olo}:$A${ohi},0)", "0"),
             "V": (f"=COUNTIFS('Order data'!$A${olo}:$A${ohi},A{n},{wcol},\">0\")", "0"),
+            "W": (f"=COUNTIF('Order data'!$A${olo}:$A${ohi},A{n})", "0"),
         }  # fmt: skip
         for col, (value, fmt) in values.items():
             put(ws, f"{col}{n}", value, fmt, color="0000FF" if col == "O" else "000000")
@@ -684,8 +690,10 @@ def add_all_items(ws, con, items, label, sized, demand_rows, order_rows):
     for col in "JLN":
         miss = FormulaRule(formula=[f"$C{first}-{col}{first}>miss_margin"], fill=PatternFill("solid", bgColor="F9D9D5"))  # fmt: skip
         ws.conditional_formatting.add(f"{col}{first}:{col}{last}", miss)
-    ws.auto_filter.ref = f"A12:V{last}"
-    widths(ws, 36, 11, 9, 11, 11, 11, 11, 11, 12, 12, 14, 14, 12, 12, 12, 13, 27, 12, 8, 10, 10, 11)
+    ws.auto_filter.ref = f"A12:W{last}"
+    widths(
+        ws, 36, 11, 9, 11, 11, 11, 11, 11, 12, 12, 14, 14, 12, 12, 12, 13, 27, 12, 8, 10, 10, 11, 11
+    )
     ws.freeze_panes = "B13"
 
 
