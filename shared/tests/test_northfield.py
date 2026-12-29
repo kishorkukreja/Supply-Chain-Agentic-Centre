@@ -3,6 +3,7 @@ from datetime import timedelta
 import pytest
 
 from shared.data.generate_northfield import DATA_DIR, START, WEEKS, build, to_frame
+from shared.schemas.northfield import TABLES
 from shared.utils.loaders import connect
 
 
@@ -18,10 +19,11 @@ def test_generator_reproduces_the_committed_files():
 
 
 def test_parquet_and_csv_hold_the_same_rows(con):
-    for name in ["orders_receipts", "outbound_issues", "inventory_snapshots", "sku_master"]:
+    for name in TABLES:
         csv = f"read_csv('{DATA_DIR / name}.csv')"
-        sql = f"SELECT count(*) FROM (FROM {name} EXCEPT ALL FROM {csv})"
-        assert con.execute(sql).fetchone()[0] == 0, name
+        for left, right in [(name, csv), (csv, name)]:
+            sql = f"SELECT count(*) FROM (FROM {left} EXCEPT ALL FROM {right})"
+            assert con.execute(sql).fetchone()[0] == 0, name
 
 
 def test_stock_reconciles_every_week(con):

@@ -97,7 +97,7 @@ You can check this case by hand. Demand is 100 a day with a standard deviation o
 
 ## Try it
 
-1. Open `report.py` and change `EXAMPLES` to `("NF-CH-014", "BHX")`. Does Birmingham need a bigger buffer than Rotterdam?
+1. Open `report.py` and change `EXAMPLES` to `[("NF-CH-014", "BHX")]`. Does Birmingham need a bigger buffer than Rotterdam?
 2. Drop the two longest lead times for the wrappers. How far does the reorder point move?
 3. Find the product and DC with the lowest real service. Is its supplier erratic, or only slow?
 
