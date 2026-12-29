@@ -1,0 +1,37 @@
+[project]
+name = "sc-signals-lab"
+version = "0.1.0"
+description = "Working supply chain agents, built one tutorial a week on fictional data"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.1",
+    "numpy>=2.6",
+    "pandas>=3.1",
+    "pyarrow>=27",
+    "pydantic>=2.14",
+    "scipy>=1.18",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2", "ruff>=0.17"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+# Folder names contain hyphens, so Python cannot import them as packages.
+# Listing a week here makes its modules importable from every later week.
+dev-mode-dirs = [".", "month-01-safety-stock-lead-time/w1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["shared"]
+
+[tool.pytest.ini_options]
+testpaths = ["shared", "month-01-safety-stock-lead-time"]
+
+[tool.ruff]
+line-length = 100

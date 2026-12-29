@@ -1,0 +1,19 @@
+location_id,name,type,region,country
+PL-LEE,Leeds plant,plant,EMEA,GB
+PL-POZ,Poznan plant,plant,EMEA,PL
+PL-COL,Columbus plant,plant,AMER,US
+RTM,Rotterdam DC,DC,EMEA,NL
+ANR,Antwerp DC,DC,EMEA,BE
+BHX,Birmingham DC,DC,EMEA,GB
+WAW,Warsaw DC,DC,EMEA,PL
+MEM,Memphis DC,DC,AMER,US
+DFW,Dallas DC,DC,AMER,US
+PT-RTM,Port of Rotterdam,port,EMEA,NL
+PT-ANR,Port of Antwerp,port,EMEA,BE
+PT-FXT,Port of Felixstowe,port,EMEA,GB
+PT-SGN,Port of Ho Chi Minh City,port,APAC,VN
+PT-HOU,Port of Houston,port,AMER,US
+CZ-UKI,UK and Ireland customers,customer zone,EMEA,GB
+CZ-BNL,Benelux customers,customer zone,EMEA,NL
+CZ-CEE,Central Europe customers,customer zone,EMEA,PL
+CZ-USS,US South customers,customer zone,AMER,US
