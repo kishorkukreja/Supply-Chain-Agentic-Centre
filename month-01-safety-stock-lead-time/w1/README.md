@@ -2,6 +2,8 @@
 
 Month 1, week 1. You need no background in inventory planning.
 
+Prefer Excel? The [Excel version](excel/README.md) does the same sums in a workbook, with no Python.
+
 **The idea.** You buy milk before the fridge is empty. How early you buy depends on how fast you drink it, how long the shop takes to deliver, and how much you mind running out. A company does the same for every product it sells. This tutorial works out how early to buy, and shows what goes wrong when you believe the shop's promised delivery time.
 
 **The company.** Northfield Pantry is a fictional grocery company. It buys chilled spring roll wrappers from Vietnam for its warehouse in Rotterdam. The supplier promises delivery in 45 days. Northfield plans on that promise and believes it will have stock 95 times out of 100. The receipts say 69.
