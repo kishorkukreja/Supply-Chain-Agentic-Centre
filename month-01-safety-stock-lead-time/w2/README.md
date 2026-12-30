@@ -6,6 +6,17 @@ Month 1, week 2. You need no background in inventory planning. [Week 1](../w1/RE
 
 **The company.** Northfield Pantry is a fictional grocery company. On 27 December 2026 its warehouse in Birmingham has 120 spring roll wrappers on the shelf, enough for two and a half days. The system counts 2,820, because 2,700 more are on order. One of those orders is already 12 days late. No new order has been placed since 11 December.
 
+**What is in this tutorial.** There are four parts:
+
+1. **The late order** ([Steps 1 to 5](#step-1-see-what-the-system-sees)). Work out when it is likely to arrive, and whether the shelf will last until then.
+2. **The short delivery** ([Step 6](#step-6-the-delivery-arrived-part-of-it-didnt)). What to do when an order arrives with part of it missing.
+3. **The tools** ([Step 7](#step-7-turn-the-sums-into-tools)). Turn the sums into three tools that a program or an AI model can call.
+4. **A real event** ([Step 8](#step-8-try-it-on-a-real-event-the-rotterdam-port-delays)). Test the open orders against the port delays at Rotterdam in December 2026. The delay comes from a published report, not a live feed.
+
+At the end, [Step 9](#step-9-would-this-have-worked-last-year) checks the late-order estimates against a year of past orders.
+
+![Bar showing an inventory position of 2,820 units. Only 120 are on the shelf. 2,700 are on order. The position is above the estimated reorder point of 2,656, so no new order looks due.](images/position.png)
+
 ## Words you need
 
 | Word | Meaning |
@@ -88,6 +99,8 @@ Many planning systems treat an overdue order as if it will arrive today or tomor
 
 This order has already waited 60 days. So ignore every past order that arrived within 60 days, because this one is no longer like them. Of 29 past orders, 8 took longer than 60 days:
 
+![Dot chart of 29 past wrapper orders. Twenty-one took 46 to 54 days. Eight took 71 to 86 days, which is 11 to 26 days after day 60.](images/remaining-wait.png)
+
 | Past order took (days) | 71 | 71 | 75 | 76 | 78 | 80 | 82 | 86 |
 |---|---|---|---|---|---|---|---|---|
 | Minus 60 already waited | 11 | 11 | 15 | 16 | 18 | 20 | 22 | 26 |
@@ -105,6 +118,8 @@ The code is `remaining_waits` in [`cover.py`](cover.py).
 ## Step 4. Will the shelf last until something arrives?
 
 Any of the three orders could land first. The late one needs about 17 days, but the second order may well overtake it, so the first arrival is likely to be sooner. The tool works out the remaining wait for each one, as in Step 3, and then the chance of each possible first arrival day.
+
+![Chart of days from today. The shelf is empty after about 2.5 days. The first delivery lands on day 8 at the earliest and day 12.6 on average.](images/first-arrival.png)
 
 For each of those days, it asks the Week 1 question: what is the chance that demand stays within the 120 units on the shelf?
 
@@ -125,6 +140,8 @@ The inventory position shows none of this.
 Two of the 19 late orders are for seasonal products. Their demand moves too much for a yearly average, so they need a forecast and we leave them out. That leaves 17 items, each with one late order.
 
 We ask twice. First, "what if the late order lands tomorrow?", which is what an overdue date suggests. Then with the real history:
+
+![Three rows of dots. 17 items have a late order. 13 look safe if it lands tomorrow. 10 of those 13 are really at risk.](images/hidden-risk.png)
 
 | | Items |
 |---|---|
@@ -175,6 +192,8 @@ Short deliveries are not later than others here. 57% of them were late, against 
 You could stop at the report. But a planner has questions the report did not expect: what about chickpeas in Memphis? What if the ship takes three more days? In Week 3 an AI agent will answer questions like these. It must not do the arithmetic itself, because language models can get sums wrong and still sound sure.
 
 So we give it three tools. The model picks the tool and explains the answer. Python does the sums.
+
+![Flow from top to bottom. A planner asks a question, the AI model picks a tool, the tool checks the request, Python does the sums, and the model explains the answer.](images/tool-flow.png)
 
 | Tool | You give it | It tells you |
 |---|---|---|
@@ -237,7 +256,7 @@ The model can read that and try again. Without the check, it might get an empty 
 
 Run `inventory_tools.py` with nothing after it to see the descriptions an AI model will receive. The same text helps a person, too.
 
-## Step 8. Try it on a real event
+## Step 8. Try it on a real event: the Rotterdam port delays
 
 Every number so far was invented. This part uses one real fact.
 
@@ -252,6 +271,8 @@ What if Northfield's orders were held up by the same 1 to 3 days? Five products 
 | Curry paste | 10,619 | 98% | 54% | 51% | 42% |
 | Peanut butter | 1,327 | 95% | 61% | 58% | 50% |
 | Wrappers | 632 | 95% | 90% | 89% | 84% |
+
+![Chance that the shelf lasts, without a delay and with 3 more days. Basmati rice 60% to 19%, tofu 75% to 43%, curry paste 54% to 42%, peanut butter 61% to 50%, wrappers 90% to 84%.](images/port-delay.png)
 
 All five were below target before the delay. What the test changes is the order of the work. Three days cost basmati rice and tofu the most, so call those suppliers first. Wrappers barely move.
 
