@@ -4,7 +4,7 @@ Month 1, week 2. You need no background in inventory planning. [Week 1](../w1/RE
 
 **The idea.** The fridge is almost empty, and you ordered milk that should have come yesterday. Your shopping app says "milk: 1 on the shelf, 6 on the way", so it sees no problem. You still have one bottle, and no idea when the other six will come. Many inventory systems work like that app. This tutorial works out when late stock is likely to land, and whether the shelf will last until then.
 
-**The company.** Northfield Pantry is a fictional grocery company. On 27 December 2026 its warehouse in Birmingham has 120 spring roll wrappers on the shelf, enough for two and a half days. The system counts 2,820, because 2,700 more are on order. One of those orders is already 12 days late. The system asks for nothing.
+**The company.** Northfield Pantry is a fictional grocery company. On 27 December 2026 its warehouse in Birmingham has 120 spring roll wrappers on the shelf, enough for two and a half days. The system counts 2,820, because 2,700 more are on order. One of those orders is already 12 days late. No new order has been placed since 11 December.
 
 ## Words you need
 
@@ -56,7 +56,7 @@ An open order has an empty `receipt_date`.
 | **Inventory position** | **2,820** |
 | Reorder point (our estimate) | 2,656 |
 
-The position is above the reorder point, so the system does nothing. By its own rule, that is correct.
+The position is above our estimate, so no new order looks due. The data agrees: the last order was placed on 11 December.
 
 **Why "our estimate"?** The data does not say which reorder point the system has stored. We work it out from the last 12 months of sales and the promised lead time, with the common formula from Week 1. The stored number can differ, because it may have been set with older sales figures. If your system shows its reorder point, use that one.
 
@@ -80,7 +80,7 @@ The 2,700 units are three orders of 900:
 
 Across all products, Northfield has 159 open orders, and 19 are past their promised date.
 
-**Do not fix this by taking the late order out of the position.** It is tempting. The position would fall to 1,920, below the reorder point, and the system would order 900 more. Going by past orders, those would take at least 46 days, so they would not help this week. When the late order does arrive, you would hold 900 units more than your own rule asked for. If you need more stock, raise the reorder point, as in Week 1. This one is too low, as exercise 3 shows. But do not hide an order. The late order still belongs in the position. What is missing is a date.
+**Do not fix this by taking the late order out of the position.** It is tempting. The position would fall to 1,920, far below our estimate, so the system would probably order 900 more. Going by past orders, those would take at least 46 days, so they would not help this week. When the late order does arrive, you would hold 900 units more than your own rule asked for. If you need more stock, raise the reorder point, as in Week 1. This one is too low, as exercise 3 shows. But do not hide an order. The late order still belongs in the position. What is missing is a date.
 
 ## Step 3. Work out how much longer the late order will take
 
@@ -118,7 +118,7 @@ For each of those days, it asks the Week 1 question: what is the chance that dem
 
 Multiply across each row and add up the results. The first arrival is about 12.6 days away on average, and the shelf has a **0.1%** chance of lasting until then. The target for this item is 95%.
 
-The system said nothing was wrong.
+The inventory position shows none of this.
 
 ## Step 5. Check every item with a late order
 
