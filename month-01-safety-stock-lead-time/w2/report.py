@@ -5,13 +5,15 @@ Run:  uv run python month-01-safety-stock-lead-time/w2/report.py
 
 from datetime import date, timedelta
 
+import duckdb
 import numpy as np
 from backtest import backtest
 from classify import classify
 from cover import chance_of_lasting_until, first_arrival, remaining_waits
 from history import demand, lead_times
-from inventory_tools import DATA, call
+from inventory_tools import DATA, TOOLS, call
 from orders import open_orders
+from port_notices import BY_SEA, read_notices
 from safety_stock import chance_of_lasting
 
 from shared.data.generate_northfield import AS_OF
@@ -99,24 +101,31 @@ def main() -> None:
     print(f"  {with_late} items have a late order.")
     print(f"  {safe_if_tomorrow} meet their target if the late order lands tomorrow.")
     print(f"  {hidden} of those {safe_if_tomorrow} are at risk.")
+    everyday = [key for key, item in items.items() if item.category != "seasonal"]
+    at_risk = sum(
+        call(con, "projected_cover", {"sku_id": s, "dc": d}).status == "at risk"
+        for s, d in everyday
+    )
+    print(f"  Late order or not, {at_risk} of all {len(everyday)} non-seasonal items are at risk.")
 
     print("\nSTEP 6. Deliveries that arrive short")
     print(
         f"  {'':<22}{'receipts':>9}{'short':>7}{'missing when short':>20}"
-        f"{'late, short ones':>18}{'late, all':>11}"
+        f"{'late, short ones':>18}{'late, all':>11}{'units arrived':>15}"
     )
     for label, sku_id, dc in [
         ("all items", None, None),
         ("basmati rice at RTM", "NF-AM-003", "RTM"),
     ]:
-        receipts, short, missing, late_short, late_all = con.execute(
+        receipts, short, missing, late_short, late_all, arrived = con.execute(
             """
             SELECT count(*),
                    count(*) FILTER (qty_received < qty_ordered),
                    avg(1 - qty_received / qty_ordered) FILTER (qty_received < qty_ordered),
                    avg((receipt_date > promised_date)::INT)
                        FILTER (qty_received < qty_ordered),
-                   avg((receipt_date > promised_date)::INT)
+                   avg((receipt_date > promised_date)::INT),
+                   sum(qty_received) / sum(qty_ordered)
             FROM orders_receipts
             WHERE receipt_date IS NOT NULL
               AND sku_id = coalesce($sku, sku_id) AND dest = coalesce($dc, dest)
@@ -125,10 +134,34 @@ def main() -> None:
         ).fetchone()
         print(
             f"  {label:<22}{receipts:>9,}{short:>7,}{_optional(missing, '.1%'):>20}"
-            f"{_optional(late_short, '.0%'):>18}{late_all:>11.0%}"
+            f"{_optional(late_short, '.0%'):>18}{late_all:>11.0%}{arrived:>15.1%}"
         )
 
-    print("\nSTEP 7. Backtest: would this have worked over the past year?")
+    print("\nSTEP 7. The three tools")
+    for tool in TOOLS.values():
+        print(f"  {tool.name}: {tool.description}")
+
+    print("\nSTEP 8. A real port delay, tested on Northfield's orders")
+    for notice in read_notices():
+        print(f"  {notice.publisher}, {notice.as_of}: {notice.what_is_late}")
+        print(f"  running {notice.min_days:.0f} to {notice.max_days:.0f} days late. {notice.url}")
+        what_if = [0, notice.min_days, notice.max_days]
+        print(
+            f"  {'item, by sea to ' + notice.dc:<26}{'on hand':>8}{'target':>8}"
+            + "".join(f"{f'+{days:.0f} days':>9}" for days in what_if)
+        )
+        for sku_id in _skus_by_sea(con, notice.dc):
+            if items[sku_id, notice.dc].category == "seasonal":
+                continue
+            query = {"sku_id": sku_id, "dc": notice.dc}
+            answers = [call(con, "projected_cover", query | {"extra_days": x}) for x in what_if]
+            print(
+                f"  {items[sku_id, notice.dc].sku_name:<26}{answers[0].on_hand_units:>8,}"
+                f"{answers[0].service_target:>8.0%}"
+                + "".join(f"{_optional(a.chance_of_lasting, '.0%'):>9}" for a in answers)
+            )
+
+    print("\nSTEP 9. Backtest: would this have worked over the past year?")
     cases = backtest(con, SUNDAYS)
     known = [c for c in cases if c.estimated_days is not None]
     estimate = np.array([c.estimated_days for c in known])
@@ -144,6 +177,17 @@ def main() -> None:
     print(f"  average miss of the estimate, days {np.abs(estimate - actual).mean():>6.2f}")
     print(f"  average miss of 'tomorrow', days   {np.abs(1 - actual).mean():>6.2f}")
     print(f"  cases with no similar past order   {len(cases) - len(known):>6}")
+
+
+def _skus_by_sea(con: duckdb.DuckDBPyConnection, dc: str) -> list[str]:
+    """Products with an open order to this DC from a country that ships by sea."""
+    rows = con.execute(
+        """SELECT DISTINCT sku_id FROM orders_receipts
+           WHERE dest = $dc AND receipt_date IS NULL AND origin_country IN $by_sea
+           ORDER BY sku_id""",
+        {"dc": dc, "by_sea": sorted(BY_SEA)},
+    ).fetchall()
+    return [row[0] for row in rows]
 
 
 def _optional(value: float | None, spec: str) -> str:

@@ -8,6 +8,7 @@ from cover import chance_of_lasting_until, first_arrival, remaining_waits
 from history import lead_times
 from inventory_tools import DATA, TOOLS, call, describe, main
 from orders import open_orders
+from port_notices import PortNotice, read_notices
 
 from shared.data.generate_northfield import AS_OF
 from shared.utils.loaders import connect
@@ -175,3 +176,14 @@ def test_the_backtest_never_reads_a_future_receipt():
         {"day": sunday},
     )
     assert {c.po_id: c.estimated_days for c in backtest(db, [sunday])} != before
+
+
+def test_every_port_notice_names_its_source_and_a_real_dc(con):
+    dcs = {row[0] for row in con.execute("SELECT DISTINCT dest FROM orders_receipts").fetchall()}
+    notices = read_notices()
+    assert notices
+    for notice in notices:
+        assert notice.dc in dcs
+        assert notice.url.scheme == "https"
+        with pytest.raises(ValueError, match="max_days must not be below min_days"):
+            PortNotice.model_validate(notice.model_dump() | {"min_days": notice.max_days + 1})

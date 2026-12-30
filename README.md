@@ -22,6 +22,7 @@ uv run pytest
 |---|---|---|
 | 1. Safety stock and lead-time variance | 1 | [Your safety stock is sized on a lead time your suppliers don't hit](month-01-safety-stock-lead-time/w1/README.md) |
 | | 1, Excel add-on | [Safety stock in Excel: where the spreadsheet formula breaks](month-01-safety-stock-lead-time/w1/excel/README.md) |
+| | 2 | [Your inventory position still counts orders that are already late](month-01-safety-stock-lead-time/w2/README.md) |
 
 ## The data
 
