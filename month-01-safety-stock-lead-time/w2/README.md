@@ -19,7 +19,8 @@ Month 1, week 2. You need no background in inventory planning. [Week 1](../w1/RE
 | **Lead time** | Days from placing an order to receiving it. |
 | **Late order** | An order past its promised date that has still not arrived. |
 | **Projected cover** | How long your stock will last, set against when more will arrive. |
-| **Service target** | The chance you want of not running out before the delivery. Week 1 set one per class of item. |
+| **Service target** | The chance you want of not running out before the delivery. |
+| **Class** | A group of similar items, written as two letters. A to C is how much money the item brings in, and X to Z is how steady its demand is. Week 1 set a service target for each class. |
 | **Tool** | A function with a name, a description and checked inputs, so that a program or an AI model can call it safely. |
 
 Northfield does not keep unfilled customer orders for later. A sale it cannot fill is lost. So here, position is simply on hand plus on order.
@@ -33,7 +34,9 @@ uv sync
 uv run python month-01-safety-stock-lead-time/w2/report.py
 ```
 
-The report prints the numbers below, under the same step headings. You need no API key. The data is in [`data/`](data) as four CSV files you can open in Excel:
+If `uv` or the repo is new to you, do [Start here](../../README.md#start-here) first. You need no API key.
+
+The report prints most of the numbers below, under the same step headings. The data is in [`data/`](data) as four CSV files you can open in Excel:
 
 | File | One row per | Used for |
 |---|---|---|
@@ -75,7 +78,7 @@ The 2,700 units are three orders of 900:
 
 Across all products, Northfield has 159 open orders, and 19 are past their promised date.
 
-**Do not fix this by taking the late order out of the position.** It is tempting. The position would fall to 1,920, below the reorder point, and the system would order 900 more. Those would take 48 days or longer, so they would not help this week. When the late order does arrive, you would have 900 units too many. The late order still belongs in the position. What is missing is a date.
+**Do not fix this by taking the late order out of the position.** It is tempting. The position would fall to 1,920, below the reorder point, and the system would order 900 more. Going by past orders, those would take at least 46 days, so they would not help this week. When the late order does arrive, you would hold 900 units more than your own rule asked for. If you need more stock, raise the reorder point, as in Week 1. This one is too low, as exercise 3 shows. But do not hide an order. The late order still belongs in the position. What is missing is a date.
 
 ## Step 3. Work out how much longer the late order will take
 
@@ -99,7 +102,7 @@ The code is `remaining_waits` in [`cover.py`](cover.py).
 
 ## Step 4. Will the shelf last until something arrives?
 
-Any of the three orders could land first. The tool works out the remaining wait for each one, as in Step 3, and then the chance of each possible first arrival day.
+Any of the three orders could land first. The late one needs about 17 days, but the second order may well overtake it, so the first arrival is likely to be sooner. The tool works out the remaining wait for each one, as in Step 3, and then the chance of each possible first arrival day.
 
 For each of those days, it asks the Week 1 question: what is the chance that demand stays within the 120 units on the shelf?
 
@@ -129,16 +132,18 @@ We ask twice. First, "what if the late order lands tomorrow?", which is what an 
 
 Some of the ten:
 
-| Item | On hand | Target | If it lands tomorrow | Likely first arrival | Real chance |
+| Item | On hand | Target | If it lands tomorrow | Average first arrival | Real chance |
 |---|---|---|---|---|---|
 | Chickpeas at Rotterdam | 222 | 97% | 100% | 7.4 days | 43% |
 | Butter at Birmingham | 86 | 92% | 100% | 3.5 days | 59% |
 | Basmati rice at Rotterdam | 197 | 96% | 100% | 8.8 days | 60% |
 | Wrappers at Rotterdam | 632 | 95% | 100% | 13.9 days | 90% |
 
-Three items are fine. Butter at Rotterdam is 5 days late, but its supplier is late by about the same amount every time, so the order should land in about 2 days and there are almost 7 days on the shelf. A late order is a reason to check, not always a reason to act. The other four already have an empty shelf.
+The first arrival is an average, not the most likely day. For chickpeas, past orders like this one took 1 to 3 more days, or 12 to 14, and rarely 7. That split is why the chance is close to a half.
 
-Late orders are not the only cause. Across all 96 non-seasonal items, 64 are below their target today, because Week 1 showed that the reorder points themselves are too low.
+Three items are fine. Butter at Rotterdam is 5 days late, but its supplier has never been more than 9 days late. The order should land in about 2 days, and there are almost 7 days on the shelf. A late order is a reason to check, not always a reason to act. The other four already have an empty shelf.
+
+Late orders are not the only cause. Across all 96 non-seasonal items, 64 are at risk today. The main reason is that the reorder points are too low. A shelf is also naturally low just before a delivery, so a few items can be at risk even with a good reorder point. (Week 1 counted 80 items below target. It judged the reorder point. Here we judge today's shelf.)
 
 **What to do about an item at risk**, roughly in this order:
 
@@ -154,7 +159,7 @@ A late order is easy to notice. A short one is not: the order is marked as recei
 
 Of Northfield's 3,594 deliveries, 290 came with units missing. When that happens, 8.6% of the order is missing on average.
 
-Take basmati rice at Rotterdam. Its last delivery, on 18 November, brought 797 units against 880 ordered. The missing 83 units are about two days of sales. If someone had booked in 880, the system would now show 280 on the shelf where there are 197.
+Take basmati rice at Rotterdam. One delivery, on 18 November, brought 797 units against 880 ordered. The missing 83 units are about two days of sales. If someone had booked in 880, the system would now show 280 on the shelf where there are 197.
 
 Two checks help:
 
@@ -173,7 +178,7 @@ So we give it three tools. The model picks the tool and explains the answer. Pyt
 |---|---|---|
 | `lead_time` | item | promised and real lead time, worst case, and how often deliveries come short |
 | `safety_stock` | item, and a service level if you want | class, target, today's reorder point and the better one |
-| `projected_cover` | item, and extra days if you want | position, each open order, likely first arrival and the chance the shelf lasts |
+| `projected_cover` | item, and extra days if you want | position, each open order, average first arrival and the chance the shelf lasts |
 
 You can call them yourself:
 
@@ -181,7 +186,10 @@ You can call them yourself:
 uv run python month-01-safety-stock-lead-time/w2/inventory_tools.py projected_cover '{"sku_id": "NF-CH-014", "dc": "BHX"}'
 ```
 
-In Windows PowerShell 7.3 or later, the same command works. In the older Windows Command Prompt, use `"{\"sku_id\": \"NF-CH-014\", \"dc\": \"BHX\"}"`.
+That works on Mac, Linux and PowerShell 7.3 or later. On other Windows set-ups, change the last part:
+
+- Windows PowerShell 5.1: `'{\"sku_id\": \"NF-CH-014\", \"dc\": \"BHX\"}'`
+- Command Prompt: `"{\"sku_id\": \"NF-CH-014\", \"dc\": \"BHX\"}"`
 
 Part of the answer:
 
@@ -247,9 +255,9 @@ All five were below target before the delay. What the test changes is the order 
 
 **Read this as a "what if", not a forecast.** The report is about barges and feeders leaving Rotterdam. It does not say how late a container for a warehouse in the city would be. Some normal port delay is also already in Northfield's past lead times, so adding 3 days may count part of it twice.
 
-The same report says that about two-thirds of Asia to Europe capacity is using the shorter Suez route again, which saves roughly 10 to 14 days. So news can pull both ways, and past lead times can be too long as well as too short.
+The same report says that ships are arriving in bunches partly because the shorter Suez route is back. About two-thirds of Asia to Europe capacity uses it again, which saves roughly 10 to 14 days. So news can pull both ways, and past lead times can be too long as well as too short.
 
-The notice is one row in [`port_notices.csv`](port_notices.csv), with its date and link. To test another event, read the source, add a row, and run the report again.
+The notice is one row in [`port_notices.csv`](port_notices.csv), with its date and link. To test another event, read the source and add a row in a text editor. Write the date as 2026-12-11, and use a Northfield DC code. The report tests orders from the countries in `BY_SEA` in [`port_notices.py`](port_notices.py).
 
 
 ## Step 9. Would this have worked last year?
@@ -267,7 +275,9 @@ On average the estimate is right. For a single order it still misses by about 4 
 
 In 24 more cases, no past order had taken that long, so there was no estimate. The code is in [`backtest.py`](backtest.py).
 
-This is a fair test of the method, but on friendly data: Northfield's suppliers behave the same way all year. Run the test on your own orders before you trust it.
+This tests the wait from Step 3, not the chance from Step 4. It leaves out seasonal items, items with fewer than 10 receipts at the time, and orders that have still not arrived. An order that stayed late for several Sundays is counted each time.
+
+The data is also friendly: Northfield's suppliers behave the same way all year. Run the test on your own orders before you trust the method.
 
 ## Do one by hand
 
@@ -295,6 +305,7 @@ uv run pytest
 - **You need history.** The tool refuses an item with fewer than 10 receipts.
 - **Orders that are still open are not in the history.** The slowest ones are missing, so waits may be a little longer than they look.
 - **Stock set aside for customers still counts as on hand.** The snapshots have an `allocated` column. We do not subtract it, because those units leave as part of the demand we already count.
+- **"Today" is the end of the latest week in `inventory_snapshots.csv`.** The tools read it from the file, so export all your tables on the same day.
 - **The stock count is weekly.** If your system updates every hour, use that instead.
 
 ## Try it

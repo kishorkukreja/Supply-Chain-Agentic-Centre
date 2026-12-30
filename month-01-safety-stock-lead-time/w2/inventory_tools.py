@@ -19,11 +19,11 @@ import numpy as np
 from classify import Item, classify
 from cover import chance_of_lasting_until, first_arrival, remaining_waits
 from history import demand, lead_times
-from orders import OpenOrder, check_item, on_hand, open_orders, short_deliveries
+from orders import OpenOrder, check_item, data_date, on_hand, open_orders, short_deliveries
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from safety_stock import buffer_from_distribution, buffer_from_promise
 
-from shared.data.generate_northfield import AS_OF, POLICY_SERVICE_LEVEL
+from shared.data.generate_northfield import POLICY_SERVICE_LEVEL
 from shared.utils.loaders import connect
 
 DATA = Path(__file__).parent / "data"
@@ -130,7 +130,7 @@ class CoverAnswer(Model):
 
 def lead_time(con: duckdb.DuckDBPyConnection, query: ItemQuery) -> LeadTimeAnswer:
     check_item(con, query.sku_id, query.dc)
-    history = lead_times(con, query.sku_id, query.dc, AS_OF)
+    history = lead_times(con, query.sku_id, query.dc, data_date(con))
     short = short_deliveries(con, query.sku_id, query.dc)
     days = history.observed_days
     return LeadTimeAnswer(
@@ -150,7 +150,7 @@ def lead_time(con: duckdb.DuckDBPyConnection, query: ItemQuery) -> LeadTimeAnswe
 def safety_stock(con: duckdb.DuckDBPyConnection, query: SafetyStockQuery) -> SafetyStockAnswer:
     item = _forecastable_item(con, query.sku_id, query.dc)
     d = demand(con, query.sku_id, query.dc)
-    history = lead_times(con, query.sku_id, query.dc, AS_OF)
+    history = lead_times(con, query.sku_id, query.dc, data_date(con))
     level = item.service_target if query.service_level is None else query.service_level
     today = buffer_from_promise(*d, history.promised_days, POLICY_SERVICE_LEVEL)
     proposed = buffer_from_distribution(*d, history.observed_days, level)
@@ -169,9 +169,9 @@ def safety_stock(con: duckdb.DuckDBPyConnection, query: SafetyStockQuery) -> Saf
 def projected_cover(con: duckdb.DuckDBPyConnection, query: CoverQuery) -> CoverAnswer:
     item = _forecastable_item(con, query.sku_id, query.dc)
     d = demand(con, query.sku_id, query.dc)
-    history = lead_times(con, query.sku_id, query.dc, AS_OF)
+    history = lead_times(con, query.sku_id, query.dc, data_date(con))
     shelf = on_hand(con, query.sku_id, query.dc)
-    orders = open_orders(con, query.sku_id, query.dc, AS_OF)
+    orders = open_orders(con, query.sku_id, query.dc, data_date(con))
 
     waits = [
         remaining_waits(history.observed_days, o.days_waited) + query.extra_days for o in orders

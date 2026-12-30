@@ -8,7 +8,7 @@ from cover import chance_of_lasting_until, first_arrival, remaining_waits
 from history import lead_times
 from inventory_tools import DATA, TOOLS, call, describe, main
 from orders import open_orders
-from port_notices import PortNotice, read_notices
+from port_notices import NOTICES, PortNotice, read_notices
 
 from shared.data.generate_northfield import AS_OF
 from shared.utils.loaders import connect
@@ -176,6 +176,31 @@ def test_the_backtest_never_reads_a_future_receipt():
         {"day": sunday},
     )
     assert {c.po_id: c.estimated_days for c in backtest(db, [sunday])} != before
+
+
+def test_today_comes_from_the_data(con):
+    """Move the whole dataset four weeks later and every answer stays the same."""
+    db = connect(DATA)
+    for table, dates in {
+        "orders_receipts": ["order_date", "promised_date", "receipt_date"],
+        "inventory_snapshots": ["week_start"],
+        "outbound_issues": ["week_start"],
+    }.items():
+        moved = ", ".join(f"{d} + 28 AS {d}" for d in dates)
+        db.execute(f"CREATE TABLE copy AS SELECT * REPLACE ({moved}) FROM {table}")
+        db.execute(f"DROP VIEW {table}")
+        db.execute(f"ALTER TABLE copy RENAME TO {table}")
+    assert call(db, "projected_cover", WRAPPERS) == call(con, "projected_cover", WRAPPERS)
+
+
+def test_a_notice_saved_by_excel_is_read_or_refused_clearly(tmp_path):
+    text = NOTICES.read_text(encoding="utf-8")
+    path = tmp_path / "port_notices.csv"
+    path.write_text(text, encoding="utf-8-sig")
+    assert read_notices(path) == read_notices()
+    path.write_text(text.replace("2026-12-11", "11/12/2026"), encoding="utf-8")
+    with pytest.raises(ValueError, match="port_notices.csv line 2, as_of: "):
+        read_notices(path)
 
 
 def test_every_port_notice_names_its_source_and_a_real_dc(con):

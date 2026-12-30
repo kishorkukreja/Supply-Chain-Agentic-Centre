@@ -8,7 +8,7 @@ import csv
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError, model_validator
 
 NOTICES = Path(__file__).parent / "port_notices.csv"
 BY_SEA = {"VN", "IN"}  # origin countries we assume reach Europe by ship
@@ -33,5 +33,15 @@ class PortNotice(BaseModel):
 
 
 def read_notices(path: Path = NOTICES) -> list[PortNotice]:
-    with open(path, encoding="utf-8", newline="") as f:
-        return [PortNotice.model_validate(row) for row in csv.DictReader(f)]
+    notices = []
+    with open(path, encoding="utf-8-sig", newline="") as f:  # -sig: Excel adds a hidden mark
+        for line, row in enumerate(csv.DictReader(f), start=2):
+            try:
+                notices.append(PortNotice.model_validate(row))
+            except ValidationError as error:
+                first = error.errors()[0]
+                field = ".".join(map(str, first["loc"])) or "row"
+                raise ValueError(
+                    f"{path.name} line {line}, {field}: {first['msg']}. Dates look like 2026-12-11."
+                ) from None
+    return notices

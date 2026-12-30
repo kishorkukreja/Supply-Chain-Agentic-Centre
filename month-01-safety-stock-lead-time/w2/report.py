@@ -3,7 +3,8 @@
 Run:  uv run python month-01-safety-stock-lead-time/w2/report.py
 """
 
-from datetime import date, timedelta
+import sys
+from datetime import timedelta
 
 import duckdb
 import numpy as np
@@ -12,35 +13,41 @@ from classify import classify
 from cover import chance_of_lasting_until, first_arrival, remaining_waits
 from history import demand, lead_times
 from inventory_tools import DATA, TOOLS, call
-from orders import open_orders
+from orders import data_date, open_orders
 from port_notices import BY_SEA, read_notices
 from safety_stock import chance_of_lasting
 
-from shared.data.generate_northfield import AS_OF
 from shared.utils.loaders import connect
 
 SKU, DC = "NF-CH-014", "BHX"  # spring roll wrappers in Birmingham
-LATE_PO = "PO-CH-014-BHX-030"
-SUNDAYS = [date(2025, 12, 28) + timedelta(weeks=n) for n in range(52)]
+WEEKS_TESTED = 52
 
 
 def main() -> None:
     con = connect(DATA)
     items = classify(con)
+    today = data_date(con)
+    sundays = [today - timedelta(weeks=n) for n in range(WEEKS_TESTED, 0, -1)]
     cover = call(con, "projected_cover", {"sku_id": SKU, "dc": DC})
-    orders = open_orders(con, SKU, DC, AS_OF)
+    orders = open_orders(con, SKU, DC, today)
     d = demand(con, SKU, DC)
-    observed = lead_times(con, SKU, DC, AS_OF).observed_days
+    observed = lead_times(con, SKU, DC, today).observed_days
     name = items[SKU, DC].sku_name
 
-    print(f"STEP 1. What the inventory system says: {name} at {DC} on {AS_OF}")
+    print(f"STEP 1. What the inventory system says: {name} at {DC} on {today}")
     print(f"  on hand            {cover.on_hand_units:>7,}")
     print(f"  on order           {cover.on_order_units:>7,}")
     print(f"  inventory position {cover.inventory_position_units:>7,}")
     print(f"  reorder point      {cover.todays_reorder_point_units:>7,}")
-    print(f"  the shelf lasts    {cover.shelf_days:>7.1f} days at average demand")
+    print(f"  the shelf lasts    {cover.shelf_days:>7.1f} days at {d.mean_daily:.1f} units a day")
 
+    open_all, late_all_items = con.execute(
+        """SELECT count(*), count(*) FILTER (promised_date < $today)
+           FROM orders_receipts WHERE receipt_date IS NULL""",
+        {"today": today},
+    ).fetchone()
     print("\nSTEP 2. What is really on order")
+    print(f"  All products: {open_all} open orders, {late_all_items} past their promised date")
     print(f"  {'order':<20}{'units':>7}{'ordered':>13}{'promised':>13}{'waited':>8}{'late':>6}")
     for o in orders:
         print(
@@ -48,8 +55,8 @@ def main() -> None:
             f"{o.days_waited:>8}{o.days_late:>6}"
         )
 
-    print(f"\nSTEP 3. How much longer will {LATE_PO} take?")
-    late = next(o for o in orders if o.po_id == LATE_PO)
+    late = max(orders, key=lambda o: o.days_late)
+    print(f"\nSTEP 3. How much longer will {late.po_id} take?")
     waits = remaining_waits(observed, late.days_waited)
     longer = np.sort(observed[observed > late.days_waited])
     print(f"  It has waited {late.days_waited} days and is {late.days_late} days late.")
@@ -80,11 +87,11 @@ def main() -> None:
     for (sku_id, dc), item in sorted(items.items()):
         if item.category == "seasonal":
             continue
-        open_now = open_orders(con, sku_id, dc, AS_OF)
+        open_now = open_orders(con, sku_id, dc, today)
         if not any(o.days_late for o in open_now):
             continue
         answer = call(con, "projected_cover", {"sku_id": sku_id, "dc": dc})
-        tomorrow = min(max(1, (o.promised_date - AS_OF).days) for o in open_now)
+        tomorrow = min(max(1, (o.promised_date - today).days) for o in open_now)
         naive = chance_of_lasting_until(
             [(tomorrow, 1.0)], answer.on_hand_units, *demand(con, sku_id, dc)
         )
@@ -142,13 +149,20 @@ def main() -> None:
         print(f"  {tool.name}: {tool.description}")
 
     print("\nSTEP 8. A real port delay, tested on Northfield's orders")
-    for notice in read_notices():
+    dcs = {dc for _, dc in items}
+    try:
+        notices = read_notices()
+    except ValueError as error:
+        sys.exit(f"  {error}")
+    for notice in notices:
+        if notice.dc not in dcs:
+            sys.exit(f"  No DC called {notice.dc}. Choose one of: {', '.join(sorted(dcs))}.")
         print(f"  {notice.publisher}, {notice.as_of}: {notice.what_is_late}")
-        print(f"  running {notice.min_days:.0f} to {notice.max_days:.0f} days late. {notice.url}")
+        print(f"  running {notice.min_days:g} to {notice.max_days:g} days late. {notice.url}")
         what_if = [0, notice.min_days, notice.max_days]
         print(
             f"  {'item, by sea to ' + notice.dc:<26}{'on hand':>8}{'target':>8}"
-            + "".join(f"{f'+{days:.0f} days':>9}" for days in what_if)
+            + "".join(f"{f'+{days:g} days':>9}" for days in what_if)
         )
         for sku_id in _skus_by_sea(con, notice.dc):
             if items[sku_id, notice.dc].category == "seasonal":
@@ -162,12 +176,12 @@ def main() -> None:
             )
 
     print("\nSTEP 9. Backtest: would this have worked over the past year?")
-    cases = backtest(con, SUNDAYS)
+    cases = backtest(con, sundays)
     known = [c for c in cases if c.estimated_days is not None]
     estimate = np.array([c.estimated_days for c in known])
     actual = np.array([c.actual_days for c in known])
     print(
-        f"  Late orders on {len(SUNDAYS)} Sundays, {SUNDAYS[0]} to {SUNDAYS[-1]}, "
+        f"  Late orders on {len(sundays)} Sundays, {sundays[0]} to {sundays[-1]}, "
         "using only receipts known that night."
     )
     print(f"  cases                              {len(known):>6}")

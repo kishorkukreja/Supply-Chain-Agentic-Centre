@@ -1,6 +1,6 @@
 """Read open orders, stock on hand and short deliveries for one SKU at one DC."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import NamedTuple
 
 import duckdb
@@ -19,6 +19,12 @@ class ShortDeliveries(NamedTuple):
     receipts: int
     short: int  # receipts with fewer units than were ordered
     received_share: float  # units received / units ordered
+
+
+def data_date(con: duckdb.DuckDBPyConnection) -> date:
+    """The day the data describes: the Sunday that closes the latest weekly stock count."""
+    monday = con.execute("SELECT max(week_start) FROM inventory_snapshots").fetchone()[0]
+    return monday + timedelta(days=6)
 
 
 def check_item(con: duckdb.DuckDBPyConnection, sku_id: str, dc: str) -> None:
