@@ -38,7 +38,7 @@ def main() -> None:
     print(f"  on hand            {cover.on_hand_units:>7,}")
     print(f"  on order           {cover.on_order_units:>7,}")
     print(f"  inventory position {cover.inventory_position_units:>7,}")
-    print(f"  reorder point      {cover.todays_reorder_point_units:>7,}")
+    print(f"  reorder point (est){cover.todays_reorder_point_units:>7,}")
     print(f"  the shelf lasts    {cover.shelf_days:>7.1f} days at {d.mean_daily:.1f} units a day")
 
     open_all, late_all_items = con.execute(

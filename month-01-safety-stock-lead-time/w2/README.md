@@ -54,9 +54,11 @@ An open order has an empty `receipt_date`.
 | On hand | 120 |
 | On order | 2,700 |
 | **Inventory position** | **2,820** |
-| Reorder point | 2,656 |
+| Reorder point (our estimate) | 2,656 |
 
 The position is above the reorder point, so the system does nothing. By its own rule, that is correct.
+
+**Why "our estimate"?** The data does not say which reorder point the system has stored. We work it out from the last 12 months of sales and the promised lead time, with the common formula from Week 1. The stored number can differ, because it may have been set with older sales figures. If your system shows its reorder point, use that one.
 
 Now look only at the shelf. Customers ask for about 47 wrappers a day:
 
@@ -177,7 +179,7 @@ So we give it three tools. The model picks the tool and explains the answer. Pyt
 | Tool | You give it | It tells you |
 |---|---|---|
 | `lead_time` | item | promised and real lead time, worst case, and how often deliveries come short |
-| `safety_stock` | item, and a service level if you want | class, target, today's reorder point and the better one |
+| `safety_stock` | item, and a service level if you want | class, target, an estimate of today's reorder point, and the better one |
 | `projected_cover` | item, and extra days if you want | position, each open order, average first arrival and the chance the shelf lasts |
 
 You can call them yourself:
@@ -312,7 +314,7 @@ uv run pytest
 
 1. Ask `projected_cover` about chickpeas in Memphis: `NF-AM-002` at `MEM`. Would you act today?
 2. Add `"extra_days": 5` to the same question. How much does the chance fall?
-3. Ask `safety_stock` about wrappers at Birmingham. How far is today's reorder point from the better one?
+3. Ask `safety_stock` about wrappers at Birmingham. How far is the estimate of today's reorder point from the better one?
 4. Send a mistake on purpose, such as `"extra_days": -1`. Is the answer clear enough for a colleague to fix it?
 
 ## Next week

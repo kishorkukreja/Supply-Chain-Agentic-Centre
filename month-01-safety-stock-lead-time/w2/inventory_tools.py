@@ -78,9 +78,10 @@ class SafetyStockAnswer(Model):
     item_class: str = Field(description="ABC letter (value) then XYZ letter (steadiness)")
     service_level: float = Field(description="Target used for reorder_point_units, as a fraction")
     todays_reorder_point_units: int = Field(
-        description="Units: today's rule, 95% service on the promised lead time"
+        description="Units: estimate of today's reorder point, from the last 12 months of demand "
+        "and 95% service on the promised lead time. The system's stored value can differ"
     )
-    todays_safety_stock_units: int = Field(description="Units of safety stock in today's rule")
+    todays_safety_stock_units: int = Field(description="Units of safety stock in that estimate")
     reorder_point_units: int = Field(
         description="Units: reorder point for service_level using every past lead time"
     )
@@ -109,7 +110,8 @@ class CoverAnswer(Model):
     on_order_units: int = Field(description="Units ordered and not yet received")
     inventory_position_units: int = Field(description="Units on hand plus units on order")
     todays_reorder_point_units: int = Field(
-        description="Units: today's rule, 95% service on the promised lead time"
+        description="Units: estimate of today's reorder point, from the last 12 months of demand "
+        "and 95% service on the promised lead time. The system's stored value can differ"
     )
     shelf_days: float = Field(description="Days the shelf lasts at average daily demand")
     orders: list[OrderForecast] = Field(description="Open orders, oldest first")
@@ -245,7 +247,7 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "safety_stock",
-            "The item's class, its reorder point and safety stock under today's rule, and what "
+            "The item's class, an estimate of today's reorder point and safety stock, and what "
             "they should be for its service target. Not for seasonal items.",
             SafetyStockQuery,
             safety_stock,
