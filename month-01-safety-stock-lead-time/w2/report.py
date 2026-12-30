@@ -72,7 +72,7 @@ def main() -> None:
     print("  'tomorrow' assumes a late order lands tomorrow and others land as promised.")
     print(
         f"  {'item':<22}{'dc':<5}{'class':<7}{'on hand':>8}{'target':>8}"
-        f"{'tomorrow: days':>16}{'lasts':>7}{'history: days':>15}{'lasts':>7}{'at risk':>9}"
+        f"{'tomorrow: days':>16}{'lasts':>7}{'history: days':>15}{'lasts':>7}{'status':>9}"
     )
     with_late = safe_if_tomorrow = hidden = 0
     for (sku_id, dc), item in sorted(items.items()):
@@ -88,13 +88,13 @@ def main() -> None:
         )
         with_late += 1
         safe_if_tomorrow += naive >= item.service_target
-        hidden += naive >= item.service_target and answer.at_risk
+        hidden += naive >= item.service_target and answer.status == "at risk"
         print(
             f"  {item.sku_name:<22}{dc:<5}{item.item_class:<7}{answer.on_hand_units:>8,}"
             f"{item.service_target:>8.0%}{tomorrow:>16}{naive:>7.0%}"
             f"{_optional(answer.first_arrival_days, '.1f'):>15}"
             f"{_optional(answer.chance_of_lasting, '.0%'):>7}"
-            f"{'yes' if answer.at_risk else 'no':>9}"
+            f"{answer.status:>9}"
         )
     print(f"  {with_late} items have a late order.")
     print(f"  {safe_if_tomorrow} meet their target if the late order lands tomorrow.")
@@ -105,7 +105,10 @@ def main() -> None:
         f"  {'':<22}{'receipts':>9}{'short':>7}{'missing when short':>20}"
         f"{'late, short ones':>18}{'late, all':>11}"
     )
-    for label, sku_id, dc in [("all items", None, None), (f"wrappers at {DC}", SKU, DC)]:
+    for label, sku_id, dc in [
+        ("all items", None, None),
+        ("basmati rice at RTM", "NF-AM-003", "RTM"),
+    ]:
         receipts, short, missing, late_short, late_all = con.execute(
             """
             SELECT count(*),

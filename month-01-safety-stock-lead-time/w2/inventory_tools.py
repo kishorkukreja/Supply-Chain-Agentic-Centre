@@ -12,14 +12,14 @@ import sys
 from collections.abc import Callable
 from math import ceil
 from pathlib import Path
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import duckdb
 import numpy as np
 from classify import Item, classify
 from cover import chance_of_lasting_until, first_arrival, remaining_waits
 from history import demand, lead_times
-from orders import check_item, on_hand, open_orders, short_deliveries
+from orders import OpenOrder, check_item, on_hand, open_orders, short_deliveries
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from safety_stock import buffer_from_distribution, buffer_from_promise
 
@@ -87,6 +87,9 @@ class SafetyStockAnswer(Model):
     safety_stock_units: int = Field(description="Units of safety stock in reorder_point_units")
 
 
+Status = Literal["ok", "at risk", "nothing on order", "no forecast"]
+
+
 class OrderForecast(Model):
     po_id: str = Field(description="Purchase order number")
     units: int = Field(description="Units ordered")
@@ -117,8 +120,11 @@ class CoverAnswer(Model):
         description="Chance, 0 to 1, that the shelf lasts until then; null when unknown"
     )
     service_target: float = Field(description="Target chance for the item's class, 0 to 1")
-    at_risk: bool = Field(
-        description="True when chance_of_lasting is below service_target or is unknown"
+    status: Status = Field(
+        description="ok: chance_of_lasting meets service_target. at risk: it does not. "
+        "nothing on order: no delivery to wait for, so compare the position with the reorder "
+        "point. no forecast: every open order is older than any past delivery, so ask the "
+        "supplier for a date"
     )
 
 
@@ -197,8 +203,16 @@ def projected_cover(con: duckdb.DuckDBPyConnection, query: CoverQuery) -> CoverA
         first_arrival_days=first_days,
         chance_of_lasting=chance,
         service_target=item.service_target,
-        at_risk=chance is None or chance < item.service_target,
+        status=_status(orders, chance, item.service_target),
     )
+
+
+def _status(orders: list[OpenOrder], chance: float | None, target: float) -> Status:
+    if not orders:
+        return "nothing on order"
+    if chance is None:
+        return "no forecast"
+    return "ok" if chance >= target else "at risk"
 
 
 def _forecastable_item(con: duckdb.DuckDBPyConnection, sku_id: str, dc: str) -> Item:

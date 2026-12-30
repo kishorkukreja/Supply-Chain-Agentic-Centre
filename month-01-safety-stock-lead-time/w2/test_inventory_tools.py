@@ -81,7 +81,15 @@ def test_an_order_older_than_any_past_delivery_has_no_forecast():
     db.execute("UPDATE orders_receipts SET order_date = '2025-01-06' WHERE receipt_date IS NULL")
     nothing = call(db, "projected_cover", WRAPPERS)
     assert (nothing.first_arrival_days, nothing.chance_of_lasting) == (None, None)
-    assert nothing.at_risk
+    assert nothing.status == "no forecast"
+
+    db.execute("DELETE FROM orders_receipts WHERE receipt_date IS NULL")
+    assert call(db, "projected_cover", WRAPPERS).status == "nothing on order"
+
+
+def test_an_empty_shelf_has_no_chance_of_lasting(con):
+    empty = call(con, "projected_cover", {"sku_id": "NF-AM-013", "dc": "RTM"})
+    assert (empty.on_hand_units, empty.chance_of_lasting, empty.status) == (0, 0, "at risk")
 
 
 def test_extra_days_delays_the_first_arrival_by_that_much(con):

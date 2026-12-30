@@ -45,6 +45,8 @@ def chance_of_lasting_until(
     arrivals: list[tuple[float, float]], on_hand: float, mean_daily: float, std_daily: float
 ) -> float:
     """The chance that demand stays within the stock on the shelf until the first order lands."""
+    if on_hand <= 0:
+        return 0.0  # already empty, and the bell curve would still give it a few percent
     days, probabilities = zip(*arrivals, strict=True)
     chances = chance_of_lasting(on_hand, mean_daily, std_daily, days)
     return float(np.dot(chances, probabilities))
