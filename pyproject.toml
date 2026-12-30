@@ -29,7 +29,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build]
 # Folder names contain hyphens, so Python cannot import them as packages.
 # Listing a week here makes its modules importable from every later week.
-dev-mode-dirs = [".", "month-01-safety-stock-lead-time/w1"]
+dev-mode-dirs = [
+    ".",
+    "month-01-safety-stock-lead-time/w1",
+    "month-01-safety-stock-lead-time/w2",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["shared"]

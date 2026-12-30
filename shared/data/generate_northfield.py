@@ -37,6 +37,12 @@ REPO = Path(__file__).parents[2]
 # Every week folder carries its own copy of the tables it uses, as CSV files in data/.
 WEEK_TABLES = {
     "month-01-safety-stock-lead-time/w1": ["sku_master", "orders_receipts", "outbound_issues"],
+    "month-01-safety-stock-lead-time/w2": [
+        "sku_master",
+        "orders_receipts",
+        "outbound_issues",
+        "inventory_snapshots",
+    ],
 }
 
 
